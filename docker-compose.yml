@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: paintstore-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: paintstore
+      POSTGRES_PASSWORD: paintstore_dev_pass
+      POSTGRES_DB: paintstore_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - paintstore_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paintstore -d paintstore_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  paintstore_pgdata:

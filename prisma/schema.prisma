@@ -1,0 +1,211 @@
+// Prisma 7 Schema for SilkoShine Paint Company (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PaintType {
+  INTERIOR
+  EXTERIOR
+  BOTH
+}
+
+enum PaymentMethod {
+  COD
+  ONLINE
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum OrderStatus {
+  PROCESSING
+  COMPLETE
+  CANCELLED
+}
+
+model User {
+  id              Int          @id @default(autoincrement())
+  name            String       @db.VarChar(255)
+  email           String       @unique @db.VarChar(255)
+  phone           String?      @db.VarChar(30)
+  avatar          String?      @db.VarChar(500)
+  country         String?      @db.VarChar(120)
+  address         String?      @db.Text
+  aboutMe         String?      @map("about_me") @db.Text
+  role            UserRole     @default(CUSTOMER)
+  status          RecordStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?    @map("email_verified_at")
+  passwordHash    String       @map("password_hash") @db.VarChar(255)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  @@index([role, status])
+  @@map("users")
+}
+
+model Category {
+  id        Int          @id @default(autoincrement())
+  title     String       @db.VarChar(255)
+  slug      String       @unique @db.VarChar(255)
+  image     String?      @db.VarChar(500)
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@index([status])
+  @@map("categories")
+}
+
+model Product {
+  id               Int          @id @default(autoincrement())
+  title            String       @db.VarChar(255)
+  slug             String       @unique @db.VarChar(255)
+  categoryId       Int          @map("category_id")
+  shortDescription String       @map("short_description") @db.Text
+  longDescription  String       @map("long_description") @db.Text
+  image            String       @db.VarChar(500)
+  ogPrice          Decimal      @map("og_price") @db.Decimal(10, 2)
+  salePrice        Decimal      @map("sale_price") @db.Decimal(10, 2)
+  inStock          Boolean      @default(true) @map("in_stock")
+  quantities       Int          @default(0)
+  colorNumber      String?      @map("color_number") @db.VarChar(100)
+  coverageArea     Float?       @map("coverage_area")
+  qualityPack      Float?       @map("quality_pack")
+  paintType        PaintType    @default(INTERIOR) @map("paint_type")
+  status           RecordStatus @default(ACTIVE)
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+  reviews    Review[]
+
+  @@index([categoryId])
+  @@index([status, inStock])
+  @@index([paintType])
+  @@map("products")
+}
+
+model ShadeCard {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  slug        String   @unique @db.VarChar(255)
+  description String?  @db.Text
+  pdfFile     String   @map("pdf_file") @db.VarChar(500)
+  image       String?  @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("shade_cards")
+}
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  sessionId String   @map("session_id") @db.VarChar(128)
+  productId Int      @map("product_id")
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, productId])
+  @@index([sessionId])
+  @@map("cart_items")
+}
+
+model Order {
+  id            Int           @id @default(autoincrement())
+  orderNumber   String        @unique @map("order_number") @db.VarChar(64)
+  sessionId     String?       @map("session_id") @db.VarChar(128)
+  firstName     String        @map("first_name") @db.VarChar(120)
+  lastName      String        @map("last_name") @db.VarChar(120)
+  email         String        @db.VarChar(255)
+  phoneNumber   String        @map("phone_number") @db.VarChar(40)
+  state         String        @db.VarChar(120)
+  city          String        @db.VarChar(120)
+  address       String        @db.Text
+  zip           String        @db.VarChar(30)
+  note          String?       @db.Text
+  totalAmount   Decimal       @map("total_amount") @db.Decimal(10, 2)
+  paymentMethod PaymentMethod @default(COD) @map("payment_method")
+  paymentStatus PaymentStatus @default(UNPAID) @map("payment_status")
+  status        OrderStatus   @default(PROCESSING)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  items OrderItem[]
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@map("orders")
+}
+
+model OrderItem {
+  id           Int     @id @default(autoincrement())
+  orderId      Int     @map("order_id")
+  productId    Int     @map("product_id")
+  productTitle String  @map("product_title") @db.VarChar(255)
+  unitPrice    Decimal @map("unit_price") @db.Decimal(10, 2)
+  quantity     Int
+  lineTotal    Decimal @map("line_total") @db.Decimal(10, 2)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  productId Int      @map("product_id")
+  sessionId String?  @map("session_id") @db.VarChar(128)
+  name      String   @db.VarChar(120)
+  email     String   @db.VarChar(255)
+  comment   String   @db.Text
+  star      Int      @default(5)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@map("reviews")
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(120)
+  email     String   @db.VarChar(255)
+  subject   String   @db.VarChar(255)
+  message   String   @db.Text
+  ip        String?  @db.VarChar(64)
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([isRead, createdAt])
+  @@map("contact_messages")
+}
